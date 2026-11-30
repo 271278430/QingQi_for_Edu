@@ -92,8 +92,8 @@
 | [owned_visual_browser.mjs](owned_visual_browser.mjs)                                   | 失败消息重答、真实对称运动、完整播放、单步和手机验收。           |
 | [owned_visual_fixture.py](owned_visual_fixture.py)                                     | 同题历史、旧截断记录与推理占满响应的隔离夹具。                   |
 | [precise_math_acceptance.py](precise_math_acceptance.py)                               | 验收与检查：分数、根式和精确数值展示。                           |
-| [problem_reasoning_acceptance.py](problem_reasoning_acceptance.py)                     | 验收与检查：函数与几何的解题步骤图示。                           |
-| [problem_reasoning_browser.mjs](problem_reasoning_browser.mjs)                         | 浏览器交互验收：函数与几何的解题步骤图示。                       |
+| [problem_reasoning_acceptance.py](problem_reasoning_acceptance.py)                     | 原题图示、完整解答、提示边界与精确值HTTP验收。                   |
+| [problem_reasoning_browser.mjs](problem_reasoning_browser.mjs)                         | 原题动画、解答标签、公式排版与刷新浏览器验收。                   |
 | [product_deployment_browser.mjs](product_deployment_browser.mjs)                       | 浏览器交互验收：已部署入口、四页面和管理界面。                   |
 | [product_usability_acceptance.py](product_usability_acceptance.py)                     | 验收与检查：学生操作、原题绑定与错误状态。                       |
 | [product_usability_browser.mjs](product_usability_browser.mjs)                         | 浏览器交互验收：学生操作、原题绑定与错误状态。                   |

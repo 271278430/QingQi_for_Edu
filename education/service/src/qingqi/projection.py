@@ -25,6 +25,12 @@ def project_response(response,state=None):
     if issue:
         # 旧接受记录保留供审查；不能把错位的教学拒绝或根号内近似继续当作可信上下文。
         result['task_notice']='这条历史回复没有执行你的完整解答要求，可重新回答。' if issue=='missed_answer_request' else '这条历史回复含有不规范的根号近似表达，请以原题数字为准并重新回答。'
+    teaching=(state or {}).get('route',{}).get('teaching',{})
+    if (response.get('controller')=='grounded_symbolic_function_v1' and response.get('teaching_action')=='explain'
+            and teaching.get('full_walkthrough_requested') and teaching.get('allow_final_answer')
+            and '原题曲线在正零点' in response.get('text','') and '阴影是求最值区间' in response.get('text','')):
+        # 只标记已确认的旧摘要分支；保留旧正文与动作，重新回答必须产生新记录。
+        result['task_notice']='这条历史回复把完整解答缩成了结论摘要，请重新回答。'
     if result.get('visuals'):
         import re
         # 旧接受消息只修正展示标题与类型措辞；不把静态历史图伪造成一段新动画。

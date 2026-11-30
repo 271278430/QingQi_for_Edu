@@ -58,8 +58,9 @@ try {
     await page.getByRole("button", { name: "发送学习问题", exact: true }).click();
     const response = await waiting;
     assert.equal(response.status(), 200);
+    const result = (await readTeachResponse(response)).response;
     await page.waitForFunction(() => document.querySelector("#edu-question")?.value === "");
-    return (await readTeachResponse(response)).response;
+    return result;
   }
   await page.getByLabel("上传题目图片").setInputFiles(setup.image);
   await page.getByLabel("待发送图片").getByRole("img").waitFor();
@@ -217,6 +218,50 @@ try {
     await animation.waitFor();
     assert.equal(await page.getByRole("alert").count(), 0);
     assert.equal(await animation.locator(".katex-error").count(), 0);
+  });
+  await page.getByRole("button", { name: "新建学习对话", exact: true }).click();
+  // setInputFiles不会等待enabled；必须和真实用户一样，等新会话接受后才能上传。
+  await page.waitForFunction(
+    () => !document.querySelector('input[aria-label="上传题目图片"]')?.disabled,
+  );
+  await page.getByLabel("上传题目图片").setInputFiles(setup.image);
+  await page.getByLabel("待发送图片").getByRole("img").waitFor();
+  const firstHint = await send("不用动画，只画原题函数图，先不要答案。");
+  assert.equal(firstHint.visuals[0].kind, "reasoning_diagram");
+  assert.equal(firstHint.visuals[0].reasoning_lesson.problem, "f(x)=2x^{3}-ax^{2}+1");
+  const complete = await send("还是不会，要不直接给我完整答案，我看看能不能看懂");
+  const completeMessage = page.locator("article.edu-message").last();
+  await check("screenshot_full_answer_keeps_its_label_and_complete_written_solution", async () => {
+    assert.equal(complete.teaching_action, "give_answer");
+    assert.equal(complete.route.teaching.label, "参考解答");
+    await completeMessage.getByText("参考解答", { exact: true }).waitFor();
+    assert.equal(await completeMessage.getByText("分步讲解", { exact: true }).count(), 0);
+    const formulas = await completeMessage.locator(".katex annotation").allTextContents();
+    for (const formula of ["r^3=1", "f(-1)=-4", "f(0)=1", "f(1)=0", String.raw`\boxed{-3}`]) {
+      assert(
+        formulas.some((value) => value.includes(formula)),
+        `Missing solution formula: ${formula}`,
+      );
+    }
+    assert.equal(await completeMessage.locator(".katex-error").count(), 0);
+    assert(!/\$−[34]\$/.test(await completeMessage.innerText()));
+    assert.equal(complete.visuals.length, 1);
+    assert.equal(complete.visuals[0].kind, "reasoning_diagram");
+    await completeMessage.getByText("参考解答", { exact: true }).scrollIntoViewIfNeeded();
+    await page.screenshot({
+      path: fileURLToPath(new URL("../.local/reports/full-answer-static.png", import.meta.url)),
+      fullPage: false,
+    });
+  });
+  await check("refresh_preserves_the_reference_answer_and_its_equations", async () => {
+    await page.reload();
+    await completeMessage.getByText("参考解答", { exact: true }).waitFor();
+    assert(
+      (await completeMessage.locator(".katex annotation").allTextContents()).some((value) =>
+        value.includes(String.raw`\boxed{-3}`),
+      ),
+    );
+    assert.equal(await page.getByRole("alert").count(), 0);
   });
   await page.getByRole("button", { name: "新建学习对话", exact: true }).click();
   const nn = await send(

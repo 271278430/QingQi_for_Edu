@@ -40,6 +40,7 @@ def run():
         check('formula_commands_survive_without_control_character_corruption',r'\to+\infty' in h['steps'][1]['formula'] and all(not any(c in step['formula'] for c in '\t\r\b\f\v') for step in h['steps']))
         check('hint_stops_at_conditions_without_final_parameter_or_result','solved' not in h and 'curve' not in h and 'negative_root' not in h and h['steps'][-1]['scene']=='conditions' and not any(s['scene'] in {'solve','factor','extrema','result'} for s in h['steps']))
         full=teach(session,'用原题的动画完整演示解题步骤，直接给答案','full');lesson=motion(full)['reasoning_lesson']
+        check('animated_full_answer_keeps_answer_action_and_written_derivation',full['teaching_action']=='give_answer' and full['route']['teaching']['display_mode']=='answer' and r'r^3=1' in full['text'] and all(value in full['text'] for value in ('f(-1)=-4','f(0)=1','f(1)=0',r'\boxed{-3}')))
         check('full_lesson_has_parameter_roots_derivative_and_extrema_stages',{'solve','factor','derivative','extrema','result'}<=set(s['scene'] for s in lesson['steps']))
         check('actual_problem_solution_is_mathematically_exact',lesson['solved']['parameter']=='3' and lesson['solved']['root']=='1' and lesson['solved']['minimum']=='−4' and lesson['solved']['maximum']=='1' and lesson['solved']['sum']=='−3')
         check('only_endpoints_and_in_interval_stationary_points_are_compared',[(c['x'],c['y']) for c in lesson['candidates']]==[(-1,-4),(0,1),(1,0)])
@@ -65,6 +66,7 @@ def run():
         check('irrational_picture_and_animation_fit_the_existing_tool_budget',len(canonical({'visuals':variant['visuals'],'version':variant['visual_version']}).encode())<64000 and len(variant['visuals'])==1)
         check('stationary_points_outside_requested_interval_are_not_candidates',[c['x'] for c in vl['candidates']]==[-2,-1] and vl['given']['k']==1 and vl['given']['constant']==2)
         check('irrational_solution_labels_use_radicals_not_long_decimals','sqrt' in vl['solved']['parameter'] and not any(__import__('re').search(r'\d+\.\d{3,}',s['formula']) for s in vl['steps']))
+        check('irrational_full_answer_is_complete_exact_and_bounded',variant['teaching_action']=='give_answer' and all('f('+c['x_label'].replace('−','-')+')='+c['y_label'].replace('−','-') in variant['text'] for c in vl['candidates']) and 'r^3=4' in variant['text'] and 'sqrt' in variant['text'] and not __import__('re').search(r'\d+\.\d{3,}',variant['text']) and len(variant['text'])<=1200)
         nsession=post('/api/sessions',{})['id']
         question='若实数a,b满足 $\\sqrt{a-3}+|b+2|=0$，求 $a+b$。'
         nn=teach(nsession,question+'请用针对原题的动画讲解，先不要答案。','nn-hint');nl=motion(nn)['reasoning_lesson']
@@ -84,8 +86,22 @@ def run():
         static=teach(auto_session,'不用动画，只画原题的函数图，先不要答案。','static-function')
         sd=static['visuals'][0]
         check('static_hint_keeps_original_coefficients_interval_and_unresolved_cases',len(static['visuals'])==1 and sd['kind']=='reasoning_diagram' and sd['basis']=='problem' and sd['params']['k']==2 and sd['params']['constant']==1 and sd['params']['interval']==[-1,1] and [c['root_count'] for c in sd['reasoning_lesson']['cases']]==[0,1,2] and 'solved' not in sd['reasoning_lesson'])
-        no_plot=teach(auto_session,'不要画图，不用动画，只用文字给我一点提示，先不要答案。','no-plot')
+        screenshot_session=post('/api/sessions',{})['id']
+        teach(screenshot_session,'不用动画，只画原题函数图，先不要答案。','screenshot-static-hint',[image])
+        requested=teach(screenshot_session,'还是不会，要不直接给我完整答案，我看看能不能看懂','screenshot-full-answer')
+        check('screenshot_request_stays_reference_answer_with_static_picture',requested['teaching_action']=='give_answer' and requested['route']['teaching']['display_mode']=='answer' and requested['route']['teaching']['label']=='参考解答' and len(requested['visuals'])==1 and requested['visuals'][0]['kind']=='reasoning_diagram')
+        check('screenshot_full_answer_writes_elimination_and_every_candidate',any(form in requested['text'] for form in (r'f\prime(x)=6 x^{2} - 2 a x',r'f\prime(x)=2 x \left(- a + 3 x\right)')) and 'a=3 r' in requested['text'] and 'r^3=1' in requested['text'] and 'r=1' in requested['text'] and 'a=3' in requested['text'] and all(value in requested['text'] for value in ('f(-1)=-4','f(0)=1','f(1)=0',r'f_{\min}=-4',r'f_{\max}=1',r'\boxed{-3}')))
+        check('full_answer_has_no_followup_or_bare_unicode_negative_math',not __import__('re').search(r'[?？]|\$−',requested['text']) and len(requested['text'])<=1200)
+        from qingqi.projection import project_response
+        requested_state=json.loads(owner.db.execute('SELECT state FROM runs WHERE id=?',(requested['run_id'],)).fetchone()[0])
+        legacy={**requested,'teaching_action':'explain','text':'原题曲线在正零点 $r=1$ 处与横轴相切。阴影是求最值区间，最值和为 $−3$。'}
+        projected=project_response(legacy,requested_state)
+        check('legacy_summary_is_marked_for_reanswer_without_rewriting_history',projected.get('task_notice')=='这条历史回复把完整解答缩成了结论摘要，请重新回答。' and projected['text']==legacy['text'] and projected['teaching_action']=='explain' and not project_response(requested,requested_state).get('task_notice'))
+        no_plot=teach(screenshot_session,'不要画图，不用动画，只用文字给我一点提示，先不要答案。','no-plot')
         check('explicit_no_graph_preserves_text_tutoring',not no_plot.get('visuals'))
+        check('explicit_hint_after_full_answer_does_not_reveal_solution',no_plot['teaching_action']!='give_answer' and 'a=3' not in no_plot['text'] and r'\boxed{-3}' not in no_plot['text'])
+        text_full=teach(screenshot_session,'不要画图，不用动画，只用文字给我完整答案。','text-full-answer')
+        check('text_and_static_full_answer_share_the_same_complete_solution',not text_full.get('visuals') and text_full['teaching_action']=='give_answer' and text_full['text']==requested['text'])
         auto_nn_session=post('/api/sessions',{})['id']
         auto_nn=teach(auto_nn_session,question+'帮我理解这道题，先不要答案。','auto-nn')
         check('nonnegative_curves_are_automatic_and_use_inner_expression_axes',auto_nn['visuals'][0]['reasoning_lesson']['term_curves'][0]['curve']['axis_labels']['x']=='a−3' and auto_nn['visuals'][0]['reasoning_lesson']['term_curves'][1]['curve']['axis_labels']['x']=='b+2')

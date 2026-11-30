@@ -88,14 +88,34 @@ def analyze_function(*,k,constant,parameter,interval):
             'approved_solution_visuals':_visuals(float(K),float(C),parameter,interval,'problem'),'approved_hint_visuals':hint_visuals(float(K),float(C),parameter,interval),
             'approved_problem_hint_visuals':[reasoning_specification(arguments)],'approved_problem_solution_visuals':[reasoning_specification(arguments,True)],'verified':True}
 
+def _solution_text(report,arguments):
+    """Explain the verified symbolic report independently of its visual delivery."""
+    import sympy as s
+    from .math_display import exact
+    # LaTeX使用标准减号，完整等式避免负数被单美元货币保护规则误判。
+    def fmt(value):return exact(value).replace('−','-')
+    def value(key):return report['exact_values'][key].replace('−','-')
+    K,C=(s.Rational(str(arguments[key])) for key in ('k','constant'))
+    param=arguments['parameter'];p=s.Symbol(param);x=s.Symbol('x');r=s.Symbol('r')
+    lo,hi=(fmt(s.Rational(str(v))) for v in arguments['interval'])
+    derivative=fmt(3*K*x**2-2*p*x)
+    relation=fmt(3*K*r/2)
+    substitution=fmt(K*r**3)+'-('+relation+')r^{2}+'+fmt(C)+'=0'
+    comparisons='，'.join('$f('+v['x_exact'].replace('−','-')+')='+v['y_exact'].replace('−','-')+'$' for v in report['candidates'])
+    return (f'先确定参数。$f(0)={fmt(C)}>0$，且 $x\\to+\\infty$ 时 $f(x)\\to+\\infty$。若 ${param}\\leq0$，函数在正半轴递增，没有零点；否则正半轴只有一个极小值点。最低点高于横轴无正零点，低于横轴有两个，因此唯一正零点必须恰好与横轴相切。\n\n'
+            f'设接触点为 $r>0$。由 $f\\prime(x)={derivative}$，联立 $f(r)=0$ 与 $f\\prime(r)=0$。导数条件除以 $r$ 得 ${param}={relation}$；代回函数条件：\n$$'+substitution+r'\quad\Longrightarrow\quad r^3='+fmt(2*C/K)+'.$$\n'
+            f'取正根得 $r={value("positive_root")}$，回代得 ${param}={value("parameter_value")}$。所以 $f(x)={report["formula"].replace("−","-")}={report["factorization"].replace("−","-")}$，确实只有这一个正零点。\n\n'
+            f'再求区间最值。此时 $f\\prime(x)={report["derivative"].replace("−","-")}$，驻点为 $x=0$ 和 $x={value("positive_root")}$。只比较区间 $[{lo},{hi}]$ 的端点与区间内驻点：{comparisons}。\n\n'
+            f'因此 $f_{{\\min}}={value("minimum")}$，$f_{{\\max}}={value("maximum")}$，所求为 $f_{{\\max}}+f_{{\\min}}=\\boxed{{{value("sum")}}}$。')
+
+
 class FunctionTutorController:
-    name='grounded_symbolic_function_v1';uses_model=False;deployment_signature='positive_double_root_cubic_reasoning_v2'
+    name='grounded_symbolic_function_v1';uses_model=False;deployment_signature='positive_double_root_cubic_reasoning_v3'
     def next(self,request,state,context,registry):
         from .planning import find,reply
         report=find(state,'analyze_function')
         if report is None:return {'kind':'call','tool':'analyze_function','arguments':state['function_task']['arguments']}
-        q=state['function_question'];allowed=state['route']['teaching']['allow_final_answer']
-        from .visual_tasks import refuses_drawing
+        allowed=state['route']['teaching']['allow_final_answer']
         # 函数题本身已提供绘图依据；不能把是否画图完全交给关键词，更不能改成另一道题。
         drawing=state['teaching_plan']['visual']['delivery']!='text'
         animated=not state['teaching_plan']['visual']['forbid_animation']
@@ -109,14 +129,5 @@ class FunctionTutorController:
         if not allowed:
             figure='先看这道题的函数图：正半轴最低点高于、接触、低于横轴，分别对应0、1、2个正零点。这里只比较条件，横轴用尚未知的正驻点r作尺度；参数与最后所求先保留。'
             return reply(narrative+(figure if drawing else '原题在零点右侧最终上升，且 f(0)>0；正半轴若只有一个零点，极小值必须恰好等于零。先求导数，找到正驻点。')+('你能把这个驻点代回函数写出方程吗？' if not state['route']['teaching'].get('no_questions') else '原题参数与最终结果留给你完成。'),'ask' if not state['route']['teaching'].get('no_questions') else 'explain')
-        from .math_display import exact
-        import sympy as s
-        def fmt(n):return exact(s.Rational(str(n)))
-        def value(key):return report['exact_values'][key]
-        param=state['function_task']['arguments']['parameter'];lo,hi=state['function_task']['arguments']['interval']
-        if drawing:
-            label='动画' if animated else '静态图'
-            ending='逐步查看时，图形和公式会同步突出当前依据。' if animated else '静态图分别展示原函数与导数，最值只比较题目区间内的候选点。'
-            return reply(narrative+f'原题曲线在正零点 $r={value("positive_root")}$ 处与横轴相切，所以同时满足 $f(r)=0$ 与 $f\\prime(r)=0$，得到 ${param}={value("parameter_value")}$。阴影是求最值区间，比较端点与区间内驻点：最小值 ${value("minimum")}$，最大值 ${value("maximum")}$，和为 ${value("sum")}$。'+ending,'explain')
-        comparisons='，'.join(f'$f({v["x_exact"]})={v["y_exact"]}$' for v in report['candidates'])
-        return reply(narrative+f'正半轴唯一零点必须是极小值处的重根：若极小值小于零会有两次穿轴，大于零则无零点。联立 $f(r)=0$ 与 $f\\prime(r)=0$，得到 ${param}={value("parameter_value")}$、$r={value("positive_root")}$。\n\n代入后 $$f(x)={report["formula"]}={report["factorization"]}.$$ 负根 ${value("negative_root")}$ 不在正半轴。\n\n在 $[{fmt(lo)},{fmt(hi)}]$ 中比较端点和驻点：{comparisons}。因此最小值 ${value("minimum")}$，最大值 ${value("maximum")}$，两者之和 $\\boxed{{{value("sum")}}}$。','give_answer')
+        # 完整解答与是否绘图无关；旧绘图分支提前返回explain，既截断推导也覆盖了正确模式。
+        return reply(narrative+_solution_text(report,state['function_task']['arguments']),'give_answer')
