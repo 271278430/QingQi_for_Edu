@@ -26,7 +26,7 @@ pnpm education:flash
 
 从 `service/config/models.example.json`准备 `models.local.json`；Flash入口使用 `vision.local.json`。密钥由配置引用环境变量，GLM/Flash通常使用 `EDU_GLM_API_KEY`。完整模式沿 `tools/run_models.py`建立既有SSH隧道并读取专项凭据。`server/connection.local.json`保存连接资料；账户位于 `service/config/accounts.local.json`。这些本机配置由Git忽略，不能写入示例、报告或提交。
 
-启动文件在未运行时安全提示输入云API key，只传给进程。停止文件按launcher PID、可执行文件和仓库归属核对，不停止其他项目。可用 `QINGQI_PORT`覆盖端口；停止时使用同一端口。
+启动文件读取配置库中的本机加密凭据，不重复索要Key。尚未配置Key时也可先打开Web，在模型适配页填写；非交互启动不会停在输入提示。产品进程显式脱离启动器，关闭终端后继续运行。完整入口只为当前使用本机转发的专项配置建SSH，专项暂不可用时记录警告并继续启动Web；配置就绪不等于远端健康。停止文件按launcher PID、可执行文件和仓库归属核对，不停止其他项目。可用 `QINGQI_PORT`覆盖端口；停止时使用同一端口。
 
 生产状态在 `service/runs/product`，只读数学索引在 `service/data`。搬迁机器需要复制受保护配置和索引或重新导入资料；源码仓库本身不包含个人原始数据。历史清空是后台中的独立业务操作，普通目录清理不会删除学生历史。
 
@@ -38,7 +38,7 @@ python education/tools/import_student_data.py --books /path/to/books --questions
 
 Windows路径使用引号。导入结果绑定到独立的示例学生，画像与会话用户未确认对应时会明确标记；不把两套标识冒充同一真实学生。关系按资料中的实际定义导入，不凭文件夹名称补造先修关系。
 
-模型也可在「设置管理 → 模型适配」添加、测试并选择。自定义配置由同一Store加密保存，按入口配置文件名隔离；重启保留，历史清空保留。Windows密文绑定本机用户DPAPI，复制数据库到另一台机器后需要重新填写Key；Unix使用受权限保护的Fernet本机密钥文件。默认连接只读，可复制为自定义；只在相同地址和协议下明确复用默认环境凭据。新请求读取新配置，在途轮次保持快照。使用方法及协议边界见[模型适配说明](zcode-source-architecture-v8.md)。
+模型也可在「设置管理 → 模型适配」添加、测试并选择。部署配置首次导入同一Store后可直接编辑，默认用途在型号卡片设置；按入口配置文件名隔离，重启与历史清空均保留。Windows密文绑定本机用户DPAPI，复制数据库到另一台机器后需要重新填写Key；Unix使用受权限保护的Fernet本机密钥文件。单个密钥失效只标记对应连接，不阻断配置修复页；引用凭据仍受地址和协议约束。新请求读取新配置，在途轮次保持快照。见[统一模型配置](reviews/unified-model-configuration-v1.md)。
 
 ## 清理约定
 

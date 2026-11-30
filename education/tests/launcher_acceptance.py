@@ -59,6 +59,19 @@ def run():
                     passed = passed and set(visits) == {'course8b', 'difficulty8b', 'review27b'} - {disabled}
                 results.append({'name': name, 'passed': bool(passed), 'roles_requested': list(visits), 'error': error})
                 print(json.dumps(results[-1]), flush=True)
+            # 可选SSH失败不应阻断有效云模型与配置修复页；不建立真实SSH连接。
+            launcher.connection=Path(root)/'connection.json';launcher.connection.write_text('{}')
+            launcher.selected_workers=lambda:[{'base_url':'http://127.0.0.1:18008/v1','model':'worker'}]
+            launcher.start_tunnel=lambda _:(_ for _ in ()).throw(SystemExit('synthetic tunnel unavailable'))
+            launched=[];launcher.subprocess=SimpleNamespace(run=lambda args,**kwargs:launched.append(args))
+            launcher.main()
+            results.append({'name':'optional_tunnel_failure_still_starts_web_without_prompt','passed':bool(launched and '-m' in launched[0])})
+            print(json.dumps(results[-1]),flush=True)
+            launcher.selected_workers=lambda:[]
+            launcher.start_tunnel=lambda _:(_ for _ in ()).throw(AssertionError('disabled worker attempted SSH'))
+            launcher.main()
+            results.append({'name':'disabled_or_external_workers_do_not_open_an_unneeded_tunnel','passed':len(launched)==2})
+            print(json.dumps(results[-1]),flush=True)
     finally:
         instance.shutdown()
         instance.server_close()

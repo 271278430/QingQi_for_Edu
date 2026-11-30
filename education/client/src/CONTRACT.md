@@ -1,5 +1,7 @@
 # 教育 HTTP 客户端
 
+连接与型号的credential_issue只投影无密钥的可修复凭据问题；失效连接不阻断其余目录与bootstrap。缺省及手动档位均编译同一保存参数，推理覆盖保留非推理选项。见specs/education/agent-resilience-audit-v1.md。
+
 统一模型配置沿同一ModelSettingsView：连接可标明deployment来源，型号uses与selection.worker_provider_ids是Store的接受用途。model-selection支持单角色role/provider_id命令，保留旧批量协议；UI不另存待应用角色。部署首次导入保持型号ID和密文凭据，默认配置不覆盖会话手动选模。见specs/education/unified-model-configuration-v1.md。
 
 TeachingVisual新增opposite_numbers有限动画，保留同一frames、inspection_steps与播放契约。图示续接仍由服务端授权原题，不在客户端推导新的教学事实。见specs/education/owned-visual-followup-v1.md。

@@ -84,6 +84,56 @@ try {
       assert(!(await page.locator("body").innerText()).includes(setup.key));
     },
   );
+  await check("same_frame_double_save_sends_one_command", async () => {
+    let sent = 0;
+    const listener = (request) => {
+      if (
+        request.url().endsWith("/api/settings/model-providers") &&
+        request.method() === "POST"
+      )
+        sent++;
+    };
+    page.on("request", listener);
+    const button = page.getByRole("button", { name: "保存连接", exact: true });
+    const response = page.waitForResponse(
+      (r) =>
+        r.url().endsWith("/api/settings/model-providers") &&
+        r.request().method() === "POST",
+    );
+    await button.evaluate((node) => {
+      node.click();
+      node.click();
+    });
+    await response;
+    await page.waitForFunction(
+      () =>
+        !document.querySelector('[data-testid="model-provider-base-url-input"]')
+          .disabled,
+    );
+    page.off("request", listener);
+    assert.equal(sent, 1);
+  });
+  await check("refresh_recovers_from_a_visible_read_error", async () => {
+    await page.route(
+      "**/api/settings/models",
+      (route) => route.abort("failed"),
+      { times: 1 },
+    );
+    await page.getByRole("button", { name: "刷新", exact: true }).click();
+    await page
+      .getByRole("alert")
+      .filter({ hasText: "无法连接学习服务" })
+      .waitFor();
+    const response = page.waitForResponse((r) =>
+      r.url().endsWith("/api/settings/models"),
+    );
+    await page.getByRole("button", { name: "刷新", exact: true }).click();
+    await response;
+    await page
+      .getByRole("alert")
+      .filter({ hasText: "无法连接学习服务" })
+      .waitFor({ state: "hidden" });
+  });
   async function addModel(id, image) {
     await page.getByRole("button", { name: "添加模型", exact: true }).click();
     const dialog = page.getByRole("dialog");

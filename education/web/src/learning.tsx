@@ -59,6 +59,7 @@ export function LearningPanel({
       .then((value) => {
         if (generation.current === current) {
           setData(value);
+          setError("");
         }
       })
       .catch((e) => {
@@ -74,7 +75,8 @@ export function LearningPanel({
   const execute = async (job: Job) => {
     if (inFlight.current) return false;
     inFlight.current = true;
-    const current = generation.current;
+    // 写命令比先前的重读更新；旧GET即使稍后返回也不能回滚题卡、学情或路线。
+    const current = ++generation.current;
     setBusy(true);
     setError("");
     setStatus("");
@@ -86,13 +88,16 @@ export function LearningPanel({
       setData(value);
       setPending(null);
       if (job.path === "/api/learning/goal") setStatus("已保存学习目标。");
-      if (job.path === "/api/learning/route") setStatus("已选择路线，个性化练习已重新匹配。");
-      if (job.path === "/api/practice/recommendations") setStatus("已更新本组三题。");
+      if (job.path === "/api/learning/route")
+        setStatus("已选择路线，个性化练习已重新匹配。");
+      if (job.path === "/api/practice/recommendations")
+        setStatus("已更新本组三题。");
       if (job.path === "/api/practice/answer") setAnswer("");
       onChanged();
       // 用户在等待中主动切页后，迟到结果只能更新数据，不能抢回导航。
       if (currentView.current === view) {
-        if (job.path === "/api/practice/start" && view !== "practice") onNavigate("practice");
+        if (job.path === "/api/practice/start" && view !== "practice")
+          onNavigate("practice");
         if (job.nextView) onNavigate(job.nextView);
       }
       return true;
@@ -171,7 +176,9 @@ export function LearningPanel({
     );
   const active = data.active;
   const activeUsable = active?.item.usable !== false;
-  const focusTitle = data.topics.find((item) => item.id === data.path.focus)?.title || "当前目标";
+  const focusTitle =
+    data.topics.find((item) => item.id === data.path.focus)?.title ||
+    "当前目标";
   const nextItem = data.recommendations[0];
   const purposeIcons = [Target, RotateCcw, Layers];
   const recommendations = (
@@ -190,18 +197,25 @@ export function LearningPanel({
               })()}
               {index + 1} · {item.purpose || "匹配练习"}
             </span>
-            <span className="text-ui-xs text-foreground-subtlest">{item.kind}</span>
+            <span className="text-ui-xs text-foreground-subtlest">
+              {item.kind}
+            </span>
           </div>
           <p className="text-ui-sm text-foreground-subtle">
-            {item.title} · {item.level === 1 ? "基础" : item.level === 2 ? "进阶" : "综合"}
+            {item.title} ·{" "}
+            {item.level === 1 ? "基础" : item.level === 2 ? "进阶" : "综合"}
           </p>
           <div className="my-3">
             <MathContent content={item.expression} />
           </div>
           {item.options?.length ? (
-            <p className="mb-3 text-ui-xs text-foreground-subtlest">开始练习后查看选项并作答</p>
+            <p className="mb-3 text-ui-xs text-foreground-subtlest">
+              开始练习后查看选项并作答
+            </p>
           ) : null}
-          <p className="mb-4 text-ui-sm text-foreground-subtle">{item.reason}</p>
+          <p className="mb-4 text-ui-sm text-foreground-subtle">
+            {item.reason}
+          </p>
           <Button
             className="mt-auto self-start"
             variant={index === 0 ? "default" : "outline"}
@@ -265,12 +279,18 @@ export function LearningPanel({
       {view === "practice" && (
         <>
           <h2 className="text-ui-xl font-semibold">个性化练习</h2>
-          <p className="my-3 text-ui-base text-foreground-subtle">每组三题，会随你的新作答调整。</p>
+          <p className="my-3 text-ui-base text-foreground-subtle">
+            每组三题，会随你的新作答调整。
+          </p>
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3 text-ui-sm">
             <span className="edu-status" data-testid="practice-selected-route">
               当前路线：{data.path.route_title}
             </span>
-            <Button variant="ghost" size="sm" onClick={() => onNavigate("path")}>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => onNavigate("path")}
+            >
               更换路线
             </Button>
           </div>
@@ -278,7 +298,9 @@ export function LearningPanel({
             <section className="edu-card mb-6" aria-label="当前练习">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-ui-lg font-semibold">当前练习</h3>
-                <span className="edu-status text-ui-xs">{active.item.title}</span>
+                <span className="edu-status text-ui-xs">
+                  {active.item.title}
+                </span>
               </div>
               <div className="my-5">
                 <MathContent content={active.item.expression} />
@@ -343,7 +365,9 @@ export function LearningPanel({
                       className="edu-field text-mobile-input-safe min-w-0 flex-1"
                       aria-label="我的答案"
                       placeholder={
-                        (active.item.answer_count || 1) > 1 ? "例如：2；3/4" : "例如：14、1.5、3/4"
+                        (active.item.answer_count || 1) > 1
+                          ? "例如：2；3/4"
+                          : "例如：14、1.5、3/4"
                       }
                       value={answer}
                       maxLength={120}
@@ -366,7 +390,9 @@ export function LearningPanel({
                   <p className="text-ui-base font-medium">
                     {active.feedback.correct ? "答案正确" : "再想一步"}
                   </p>
-                  <p className="mt-2 text-ui-sm">你的答案：{active.feedback.submitted}</p>
+                  <p className="mt-2 text-ui-sm">
+                    你的答案：{active.feedback.submitted}
+                  </p>
                   <p className="mt-2 text-ui-sm">{active.feedback.text}</p>
                   {active.feedback.correct && (
                     <p className="mt-2 text-ui-sm text-foreground-subtle">
@@ -376,7 +402,11 @@ export function LearningPanel({
                     </p>
                   )}
                   {active.feedback.correct && nextItem && (
-                    <Button className="mt-4" disabled={locked} onClick={() => start(nextItem)}>
+                    <Button
+                      className="mt-4"
+                      disabled={locked}
+                      onClick={() => start(nextItem)}
+                    >
                       继续下一题
                       <ChevronRight />
                     </Button>
@@ -396,7 +426,11 @@ export function LearningPanel({
                     <Button
                       variant="ghost"
                       disabled={locked}
-                      onClick={() => void onTutor(active).catch((e) => setError(errorText(e)))}
+                      onClick={() =>
+                        void onTutor(active).catch((e) =>
+                          setError(errorText(e)),
+                        )
+                      }
                     >
                       <MessageSquare />
                       和导师一起做
@@ -404,7 +438,11 @@ export function LearningPanel({
                   </>
                 )}
                 {activeUsable && active.feedback && (
-                  <Button variant="ghost" disabled={locked} onClick={() => requestHint("explain")}>
+                  <Button
+                    variant="ghost"
+                    disabled={locked}
+                    onClick={() => requestHint("explain")}
+                  >
                     查看分步讲解
                   </Button>
                 )}
@@ -423,7 +461,9 @@ export function LearningPanel({
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
             <div>
               <h3 className="text-ui-lg font-semibold">接下来练什么</h3>
-              <p className="mt-1 text-ui-sm text-foreground-subtle">当前重点：{focusTitle}</p>
+              <p className="mt-1 text-ui-sm text-foreground-subtle">
+                当前重点：{focusTitle}
+              </p>
             </div>
             <Button
               variant="outline"
@@ -440,7 +480,8 @@ export function LearningPanel({
             </Button>
           </div>
           {data.recommendation_info?.message &&
-            data.recommendations.length < data.recommendation_info.requested && (
+            data.recommendations.length <
+              data.recommendation_info.requested && (
               <p className="mb-4 text-ui-sm text-foreground-subtle">
                 {data.recommendation_info.message}
               </p>

@@ -94,7 +94,6 @@ export function ProviderEditor({
   availableModels,
   onUse,
   busy,
-  error,
   onSave,
   onDelete,
   onCopy,
@@ -112,7 +111,6 @@ export function ProviderEditor({
     remove: boolean,
   ) => Promise<void>;
   busy: boolean;
-  error: string;
   onSave: (connection: ModelConnection, key?: string) => Promise<void>;
   onDelete: () => Promise<void>;
   onCopy: () => void;
@@ -168,9 +166,9 @@ export function ProviderEditor({
           已同步本机模型配置，可在此编辑。默认用途作用于系统配置，对话框仍可单独选模。
         </p>
       )}
-      {error && (
+      {connection.credential_issue && (
         <p role="alert" className="text-ui-base">
-          {error}
+          {connection.credential_issue}
         </p>
       )}
       <fieldset disabled={busy} className="space-y-4">

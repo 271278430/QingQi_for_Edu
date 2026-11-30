@@ -1,5 +1,9 @@
 # 教育学习工作台
 
+LearningPanel写命令开始时失效更早的读取投影，旧GET不能覆盖新的三题、作答或路线；同一generation接受Store最新结果，成功重读清除原错误。业务写入和幂等编号保持原协议。见specs/education/agent-resilience-audit-v1.md。
+
+模型配置用同步在途引用拦截同帧重复写命令；未知结果重试保留原编号。配置读取成功清除已解决错误，保存失败在面板可见。凭据问题在相应连接下提供可修复说明。见specs/education/agent-resilience-audit-v1.md。
+
 模型适配只显示ZCode供应商与嵌套型号编辑器，默认用途直接放在型号卡片。用途标签来自已接受ModelSettingsView，点击沿原model-selection命令保存；没有独立“教学模型”草稿或应用按钮。导入的部署连接在同一编辑器中维护；既有会话选择与生成中的模型快照保持原边界。见specs/education/unified-model-configuration-v1.md。
 
 数轴布局由NumberLine根据实际宽度确定短编号和独立说明行，不改变已批准数学位置。原题数值由后端保留，未知长小数才作近似显示；短编号及完整标签仍进入标注快照和所属图示引用。完整解答与重画属于同轮两个目标，图示回执不能遮盖答案。见specs/education/current-intent-and-number-line-v1.md。

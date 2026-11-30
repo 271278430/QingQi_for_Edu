@@ -41,6 +41,7 @@ export function ModelSettingsPanel({
   >([]);
   const mounted = useRef(true);
   const acceptedVersion = useRef(-1);
+  const commandRunning = useRef(false);
   useEffect(() => {
     mounted.current = true;
     return () => {
@@ -56,6 +57,7 @@ export function ModelSettingsPanel({
           return;
         acceptedVersion.current = view.version;
         setData(view);
+        setError("");
         setSelected((id) =>
           view.connections.some((p) => p.id === id)
             ? id
@@ -83,7 +85,9 @@ export function ModelSettingsPanel({
     return () => abort.abort();
   }, [service, revision]);
   const command = async (path: string, body: Record<string, unknown>) => {
-    if (busy) throw new Error("请等待当前操作完成");
+    // React状态更新可能仍在批处理中，同一帧的第二次点击必须同步拦截。
+    if (commandRunning.current || busy) throw new Error("请等待当前操作完成");
+    commandRunning.current = true;
     const current = pending ?? { path, body };
     setPending(current);
     setBusy(true);
@@ -116,6 +120,7 @@ export function ModelSettingsPanel({
       }
       throw e;
     } finally {
+      commandRunning.current = false;
       if (mounted.current) setBusy(false);
     }
   };
@@ -207,6 +212,11 @@ export function ModelSettingsPanel({
       data-zcode-model-settings="true"
     >
       <h3 className="text-ui-lg font-semibold">模型配置</h3>
+      {error && (
+        <p role="alert" className="text-ui-base">
+          {error}
+        </p>
+      )}
       {message && (
         <p role="status" className="text-ui-base">
           {message}
@@ -274,7 +284,6 @@ export function ModelSettingsPanel({
               }).then(() => undefined)
             }
             busy={busy || !!pending}
-            error={error}
             onSave={save}
             onDelete={() =>
               command("/api/settings/model-providers", {

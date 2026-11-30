@@ -12,6 +12,9 @@ START='<!-- qingqi-directory-index:start -->'
 END='<!-- qingqi-directory-index:end -->'
 BASIS='清启是基于 [ZCode](https://github.com/zai-org/ZCode) 开发的学生端教育 Agent 项目。'
 COMMON={
+ 'launch_detached.py':'显式脱离调用进程启动本机服务，按端口保存日志和所属PID，不提示输入密钥。',
+ 'agent_resilience_acceptance.py':'故障密钥隔离、配置恢复、实际模型参数与客户端关闭连接的HTTP验收。',
+ 'agent-resilience-audit-v1.md':'Agent故障隔离、参数合并、学习快照时序与本机持续启动的规格和审查。',
  'model_deployment.py':'启动时幂等导入已有模型、凭据和用途，保留用户配置与稳定型号ID。',
  'model-uses.tsx':'型号卡片中的默认用途与可选专项用途，直接提交同一配置命令。',
  'unified_model_settings_acceptance.py':'部署导入、同一配置目录、用途、参数、凭据与重启边界的HTTP验收。',

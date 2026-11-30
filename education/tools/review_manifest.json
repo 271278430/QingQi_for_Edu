@@ -3,6 +3,10 @@
   "scope": "current education product; isolated controlled endpoints, no live student writes",
   "suites": [
     {
+      "script": "agent_resilience_acceptance.py",
+      "domain": "broken credential isolation, safe recovery, composed model parameters and normal client disconnects"
+    },
+    {
       "script": "unified_model_settings_acceptance.py",
       "domain": "editable deployment import, one saved directory, role commands, worker options, restart and credential boundaries"
     },

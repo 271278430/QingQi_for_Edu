@@ -49,7 +49,7 @@ STEPS={
  'models':[
   ('启动时将已有文本、视觉与专项配置幂等导入Store，保持型号ID、预算、推理参数和密文凭据。之后供应商与型号编辑器是唯一保存入口，重启不覆盖用户配置。','ModelSettings.sync_deployment / update_provider / SecretStore.seal'),
   ('默认用途直接在型号卡片中选择并立即保存；单角色命令不覆盖其他角色，文本和图片可共享一个多模态型号，专项用途可取消。','ModelSettings.select_role / ModelUses'),
-  ('Deployment为新请求解析当前配置；JSONModel捕获凭据，整轮保持同一快照，已完成历史仍可重放。','Deployment.current_models / ModelSettings.resolve'),
+  ('Deployment读取当前有效连接，单个失效密文或引用不阻断其余配置；默认调用与对话选模合并同一档位参数，保留非推理选项，再冻结本轮客户端。','ModelSettings.credential_state / model / Deployment.current_models'),
   ('OpenAI编码image_url和function工具；Anthropic编码base64图片及tool_use。无工具能力时使用自然回复。','anthropic_body / JSONModel._generate'),
   ('JSONModel管理鉴权、地址、调用账本和预算；model_stream分离元数据流量与正文/参数，草稿先受教学检查。','JSONModel._generate / read / read_anthropic'),
   ('文字、识图和工具动作返回同一Loop；8B/27B通过有限Worker和ZCode前台Port执行专项任务。','Agent.run / make_workers / createExploreSubagentPort'),
@@ -107,7 +107,7 @@ STEPS={
  'management':[
   ('所有设置、模型和架构请求都在服务端核对管理权限；普通学生内容不能扩权。','Handler.do_POST / deployment.manage_profiles'),
   ('设置页读取当前投影，修改携带version和request_id；过期版本或编号冲突明确拒绝。','management.settings / update / ModelSettings._admit'),
-  ('设置、模型适配与历史清理均通过Store唯一写路径；清空历史保留教材、初始画像及模型配置。','Store.clear_history / ModelSettings.update_provider'),
+  ('设置、模型适配与历史清理均通过Store唯一写路径；本机启动直接读取保存的凭据，产品脱离启动器持续运行，可选SSH失败不阻断Web；清理仍保留教材与配置。','Store.clear_history / ModelSettings.update_provider / launch_detached.launch'),
   ('返回实际配置与无正文回执；接口不回传API Key，测试结果绑定provider版本。','ModelSettings.view / test / history_status'),
   ('架构catalogue由实际文件、符号和工具定义生成，Web呈现总图、模块职责、内部流程及源码绑定。','architecture_catalog.architecture / verified_bindings'),
  ],

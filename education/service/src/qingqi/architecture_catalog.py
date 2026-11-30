@@ -7,7 +7,7 @@ from .visual_teaching import TOOL as VISUAL
 from .geometry_solver import TOOL as GEOMETRY
 from .function_solver import TOOL as FUNCTION
 from .student_task_tools import SPECS as STUDENT_TOOLS
-VERSION='source_architecture_v15'
+VERSION='source_architecture_v16'
 
 def item(id,title,group,owner,summary,files,interfaces,reuse,limits):
     return {'id':id,'title':title,'group':group,'owner':owner,'summary':summary,
@@ -99,6 +99,7 @@ def architecture(deployment):
     for module in modules:
         if module['id']=='management':
             module['files'] += [W+'architecture-panel.tsx',W+'architecture-module.tsx']
+            module['files'] += ['education/tools/launch_detached.py','education/tools/open-workspace.ps1','education/tools/run_models.py']
         if module['id']=='models':
             module['description']='用户选择文本/视觉或共享多模态连接；正式适配器负责协议、凭据、流式输出及受控专项模型。'
             module['interfaces'] += ['GET /api/settings/models','GET/POST /api/chat/models','ChatModels.select/resolve_selection','ModelSettings.sync_deployment/update_provider/select_role/resolve','JSONModel.generate_teaching','SecretStore.seal/open']

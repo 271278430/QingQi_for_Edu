@@ -63,12 +63,23 @@ class ModelSettings:
             if stored and stored.get('origin')=='deployment' and stored['id']!=p['id']:source=stored
             if not source or source['base_url'].rstrip('/')!=p['base_url'].rstrip('/') or source['protocol']!=p['protocol']:raise Denied('deployment credential endpoint mismatch')
             if source.get('encrypted_key'):return self.secrets.open(source['encrypted_key'])
-            return os.environ.get(source['key_env'],'')
+            # 引用来源清空密钥后可能已无key_env，不能因此让整个配置目录抛KeyError。
+            return os.environ.get(source.get('key_env',''),'') if source.get('credential_ref')==source.get('id') or source.get('readonly') else ''
         return ''
 
+    def credential_state(self,p):
+        if not p.get('requires_key',True):return True,''
+        try:
+            ready=bool(self.credential(p))
+            return ready,'' if ready else '尚未配置可用凭据，请填写API Key。'
+        except ContractError:
+            return False,'本机凭据无法解密，请重新填写API Key。'
+        except Denied:
+            return False,'凭据引用已失效，请重新填写API Key。'
+
     def ready(self,p):
-        try:return bool(self.credential(p)) or not p.get('requires_key',True)
-        except Denied:return False
+        # 某个连接失效只影响它自己的可用性；不能连带阻断bootstrap与修复配置入口。
+        return self.credential_state(p)[0]
 
     def view(self):
         if self.db.in_transaction:return self._view()
@@ -79,16 +90,18 @@ class ModelSettings:
     def _view(self):
         from .model_deployment import role_ids
         version,data=self.read();items=[]
+        credentials={id:self.credential_state(p) for id,p in self.connections(data).items()}
         for p in self.providers(data).values():
             public={k:p.get(k) for k in ('id','display_name','model','base_url','protocol','supports_image','supports_tools','requires_key','readonly','version','timeout','max_tokens','json_mode','credential_ref','model_enabled')}
-            public['credential_ready']=self.ready(p)
+            public['credential_ready'],public['credential_issue']=credentials[p['connection_id']]
             public['uses']=[role for role,id in role_ids(data['selection']).items() if id==p['id']]
             public['tests']={r[0]:json.loads(r[1]) for r in self.db.execute('SELECT kind,data FROM model_probe_results WHERE scope=? AND provider_id=? AND provider_version=?',(self.scope,p['id'],p['version']))}
             items.append(public)
         from .provider_models import definitions
         connections=[]
         for p in self.connections(data).values():
-            connections.append({**{k:p.get(k) for k in ('id','display_name','base_url','protocol','readonly','version','timeout','requires_key','credential_ref')},'origin':p.get('origin','custom'),'credential_ready':self.ready(p),'models':definitions(p)})
+            ready,issue=credentials[p['id']]
+            connections.append({**{k:p.get(k) for k in ('id','display_name','base_url','protocol','readonly','version','timeout','requires_key','credential_ref')},'origin':p.get('origin','custom'),'credential_ready':ready,'credential_issue':issue,'models':definitions(p)})
         return {'version':version,'scope':self.scope,'providers':items,'connections':connections,'selection':data['selection'],'secret_storage':'本机用户加密；API Key不会回传浏览器'}
 
     def _admit(self,body):
@@ -231,7 +244,16 @@ class ModelSettings:
         # 自定义模型分工仍要保留部署的推理档位，不能重建Endpoint时悄悄退回供应商默认值。
         endpoint=Endpoint(name=role,base_url=p['base_url'],model=p['model'],key_env='provider:'+p['id']+':'+str(p['version']),protocol=p['protocol'],enabled=True,allowed_hosts=(url.hostname,),
                           timeout=p.get('timeout',30),max_tokens=p.get('max_tokens',1200),reasoning_effort=p.get('reasoning_effort',''),model_options=p.get('model_options',{}),json_mode=p.get('json_mode',False),supports_image=p.get('supports_image',False),supports_tools=p.get('supports_tools',True),requires_key=p.get('requires_key',True),context_window=p.get('config',{}).get('properties',{}).get('contextWindow',128000))
-        if options is not None:endpoint=replace(endpoint,reasoning_effort='' if options else endpoint.reasoning_effort,model_options=options)
+        if options is None:
+            from .model_options import reasoning_spec,initial_level,patches
+            spec=reasoning_spec(p)
+            level=p.get('reasoning_effort') if p.get('reasoning_effort') in spec['values'] else initial_level(spec['values'])
+            options=patches(spec['map'],spec['values'])[level]
+        merged=dict(endpoint.model_options)
+        if options:
+            # 档位覆盖只替换推理字段，保留temperature等原参数，也不能遗留另一套thinking配置。
+            merged.pop('reasoning_effort',None);merged.pop('thinking',None);merged.update(options)
+        endpoint=replace(endpoint,reasoning_effort=options.get('reasoning_effort','') if options else endpoint.reasoning_effort,model_options=merged)
         return JSONModel(endpoint,credential=lambda:key)
 
     def resolve(self):

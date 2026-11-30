@@ -7,7 +7,9 @@ from .contracts import ContractError,canonical
 @lru_cache(maxsize=128)
 def _compile(source,levels):
     repo=Path(__file__).resolve().parents[4]
-    node=os.environ.get('QINGQI_NODE') or (str(repo/'tmp/node24/node.exe') if os.name=='nt' else shutil.which('node'))
+    bundled=repo/'tmp/node24/node.exe'
+    # 发布仓库没有本机tmp运行时，先使用显式配置或PATH，避免新安装在Windows上无法切档。
+    node=os.environ.get('QINGQI_NODE') or shutil.which('node') or (str(bundled) if bundled.is_file() else None)
     try:
         result=subprocess.run([node,str(repo/'education/runtime/dist/model-options.js')],input=canonical({'map':source,'levels':levels}),capture_output=True,text=True,encoding='utf-8',timeout=8,
                               creationflags=subprocess.CREATE_NO_WINDOW if os.name=='nt' else 0)

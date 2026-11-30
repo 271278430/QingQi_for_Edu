@@ -25,7 +25,7 @@ class Fixture:
                 content=body['messages'][-1]['content'];images=isinstance(content,list) and any(c['type'] in {'image','image_url'} for c in content)
                 text=content if isinstance(content,str) else ''.join(c['text'] for c in content if c['type']=='text')
                 payload=json.loads(text)['input'];system=body.get('system') or body['messages'][0]['content']
-                fixture.calls.append({'model':body['model'],'images':images,'stream':bool(body.get('stream')),'native':native,'has_tools':bool(body.get('tools')),'authenticated':authenticated,'max_tokens':body['max_tokens'],'reasoning_effort':body.get('reasoning_effort'),'thinking':body.get('thinking')})
+                fixture.calls.append({'model':body['model'],'images':images,'stream':bool(body.get('stream')),'native':native,'has_tools':bool(body.get('tools')),'authenticated':authenticated,'max_tokens':body['max_tokens'],'reasoning_effort':body.get('reasoning_effort'),'thinking':body.get('thinking'),'temperature':body.get('temperature')})
                 if body['model']=='gated-model':
                     fixture.started.set()
                     if not fixture.release.wait(15):self.send_error(503);return

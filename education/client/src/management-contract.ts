@@ -8,6 +8,7 @@ export interface ModelStatus {
   supports_image?: boolean;
 }
 export interface ModelProvider {
+  credential_issue?: string;
   model_enabled: boolean;
   uses?: ModelRole[];
   id: string;
@@ -58,6 +59,7 @@ export interface ModelDefinition {
   config: Record<string, unknown>;
 }
 export interface ModelConnection {
+  credential_issue?: string;
   origin?: "deployment" | "custom";
   id: string;
   display_name: string;

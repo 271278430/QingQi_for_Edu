@@ -136,6 +136,12 @@ def server(port=18772, *, root=None, deployment=None, assets=None, origins=()):
     dummy = password_hash(secrets.token_urlsafe(20))
 
     class Handler(BaseHTTPRequestHandler):
+        def handle(self):
+            try:return super().handle()
+            except (BrokenPipeError,ConnectionResetError,ConnectionAbortedError):
+                # 页面刷新/AbortController会主动关连接，属于正常展示生命周期，不能记成服务崩溃。
+                self.close_connection=True
+
         def log_message(self, *args):
             pass
 
