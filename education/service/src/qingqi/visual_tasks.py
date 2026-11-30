@@ -31,8 +31,9 @@ def wants_explanation(question):
     from .request_controls import answer_directives
     commands=answer_directives(question)
     if commands and commands[-1]['allowed']:return True
-    positive=strip_denied(question,r'解释|讲解|追问')[0]
-    return bool(re.search(r'解释|讲解|讲清楚|讲明白|继续讲|为什么|理解|教学|辅导|教我|追问|苏格拉底|解题(?:过程|步骤)|推导|完整',positive))
+    positive=strip_denied(question,r'解释|讲解|追问|提示|启发|线索|引导')[0]
+    # 提示配图仍是教学请求，不能被当成纯绘图回执覆盖当前教法和正文。
+    return bool(re.search(r'解释|讲解|讲清楚|讲明白|继续讲|为什么|理解|教学|辅导|教我|追问|苏格拉底|提示|启发|线索|引导|解题(?:过程|步骤)|推导|完整',positive))
 
 
 def wants_drawing(question):

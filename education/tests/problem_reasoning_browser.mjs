@@ -263,6 +263,29 @@ try {
     );
     assert.equal(await page.getByRole("alert").count(), 0);
   });
+  for (const [name, question, label, action] of [
+    [
+      "explain",
+      "先苏格拉底式追问，不，改成分步讲解，讲清这一步，不要答案。",
+      "分步讲解",
+      "explain",
+    ],
+    ["hint", "改成启发式提示，不要反问，也不要答案。", "启发式提示", "explain"],
+    ["socratic", "现在可以追问我了，改成苏格拉底式追问，不要答案。", "苏格拉底式教学", "ask"],
+    ["result", "只要最终答案，不要过程。", "参考解答", "give_answer"],
+  ]) {
+    await check(`mode_switch_${name}_has_matching_label_and_content`, async () => {
+      const switched = await send(question + "只用文字，不要图和动画。");
+      assert.equal(switched.teaching_action, action);
+      assert.equal(switched.route.teaching.label, label);
+      const last = page.locator("article.edu-message").last();
+      await last.getByText(label, { exact: true }).waitFor();
+      assert.equal((switched.text.match(/[?？]/g) || []).length, name === "socratic" ? 1 : 0);
+      if (name === "result") assert(switched.text.length < 100);
+      assert.equal(await last.locator(".katex-error").count(), 0);
+      assert.equal(await page.getByRole("alert").count(), 0);
+    });
+  }
   await page.getByRole("button", { name: "新建学习对话", exact: true }).click();
   const nn = await send(
     "已知 $\\sqrt{2a-1}+|3b+2|=0$，求 $a+b$。请用动画完整演示解题步骤，直接给答案。",

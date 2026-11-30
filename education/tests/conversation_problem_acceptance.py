@@ -33,9 +33,9 @@ try:
             raise
     full=teach('直接给完整的答案','full',[image])
     animation=teach('给出关键可视化教学动画','animation')
-    check('reported_short_animation_retains_original_image_problem_and_published_solution',continuity(animation)=='continuation' and len(animation.get('visuals',[]))==1 and animation['visuals'][0]['template']=='function_reasoning' and animation['visuals'][0]['reasoning_lesson']['mode']=='solution' and '−3' in animation['text'])
+    check('reported_short_animation_retains_original_image_problem_and_published_solution',continuity(animation)=='continuation' and len(animation.get('visuals',[]))==1 and animation['visuals'][0]['template']=='function_reasoning' and animation['visuals'][0]['reasoning_lesson']['mode']=='solution' and '-3' in animation['text'].replace('−','-'))
     requested=teach('给出答案和可视化辅导','answer-and-visual')
-    check('natural_give_answer_and_visual_uses_original_solution',all(v['basis']=='problem' for v in requested.get('visuals',[])) and '−3' in requested['text'])
+    check('natural_give_answer_and_visual_uses_original_solution',all(v['basis']=='problem' for v in requested.get('visuals',[])) and '-3' in requested['text'].replace('−','-'))
     redrawn=teach('重新给一个图解，其中如果小数位太多就用分数或者其他形式表示，不要算干净','reported-redraw')
     check('reported_redraw_and_numeric_preference_remain_same_problem',continuity(redrawn)=='continuation' and len(redrawn.get('visuals',[]))==1 and redrawn['visuals'][0]['template']=='function_reasoning' and redrawn['teaching_action']!='clarify')
     reformatted=teach('这些小数应改为分数或根号显示，请重新给一个图解','format-is-not-correction')
@@ -48,7 +48,7 @@ try:
     check('change_method_is_not_change_problem',continuity(swapped)=='continuation')
     natural=teach('能换一种更直观的说法吗？','natural-followup')
     payload=f.calls[-1]['input']
-    check('natural_followup_receives_original_problem_and_published_solution',natural['controller']=='glm_general_text_controller' and payload.get('problem',{}).get('text')==SOURCE and any('−3' in t['reply'] for t in payload.get('history',[])))
+    check('natural_followup_receives_original_problem_and_published_solution',natural['controller']=='glm_general_text_controller' and payload.get('problem',{}).get('text')==SOURCE and any('-3' in t['reply'].replace('−','-') for t in payload.get('history',[])))
     check('natural_explanation_preserves_owned_image_resource',owner.current_problem(identity).get('image_question',{}).get('images')==[image] and not natural.get('visuals'))
     simpler=teach('能更简单一点吗？','natural-simpler')
     payload=f.calls[-1]['input']
@@ -79,7 +79,7 @@ try:
     except ContractError:check('function_parameters_cannot_be_changed_by_model',True)
     else:raise AssertionError('modified parameters accepted')
     hint=teach('给出关键可视化教学动画，不要答案','hint')
-    check('current_no_answer_overrides_previous_disclosure',hint['visuals'][0]['reasoning_lesson']['mode']=='hint' and 'solved' not in hint['visuals'][0]['reasoning_lesson'] and '−3' not in hint['text'])
+    check('current_no_answer_overrides_previous_disclosure',hint['visuals'][0]['reasoning_lesson']['mode']=='hint' and 'solved' not in hint['visuals'][0]['reasoning_lesson'] and '-3' not in hint['text'].replace('−','-'))
     replay=teach('给出关键可视化教学动画','animation')
     check('replay_is_identical_without_new_ocr_or_tools',replay['cache_hit'] and replay['visuals']==animation['visuals'])
     check('tutoring_animation_does_not_create_grades',get('/api/learning')['summary']['attempts']==0)

@@ -4,7 +4,7 @@ from .contracts import ContractError
 from .teaching_goals import concepts,goal
 from .visual_tasks import wants_animation,refuses_animation
 
-VERSION='teaching_plan_v5'
+VERSION='teaching_plan_v6'
 
 
 def practice_hint_plan(plan):
@@ -16,6 +16,8 @@ def practice_hint_plan(plan):
 
 def build(request,decision,learner=None,problem=None):
     learner=learner or {};problem=problem or {};q=request.question
+    from .request_controls import teaching_instructions
+    commands=teaching_instructions(q)
     purpose=decision.get('goal',goal(q));mode=decision['mode']
     source='catalogue_level' if problem.get('level') else 'concept_structure_estimate'
     problem_text=problem.get('expression','')+' '+q
@@ -27,8 +29,10 @@ def build(request,decision,learner=None,problem=None):
     weak=enough and (p.get('accuracy') or 0)<60
     strong=enough and (p.get('accuracy') or 0)>=80
     lo,hi={'socratic':(60,140),'heuristic':(100,220),'explain':(180,360),'answer':(120,300)}.get(mode,(80,180))
-    stepwise=bool(re.search(r'逐步|分步|一步一步|一步步|从头',q))
+    stepwise=bool(re.search(r'逐步|分步|一步一步|一步步|从头',commands))
     content='worked_solution' if mode=='answer' or decision.get('allow_final_answer') and decision.get('full_walkthrough_requested') else 'stepwise' if stepwise else 'micro_explanation' if mode=='explain' or purpose=='concept' else 'brief_hint'
+    result_only=mode=='answer' and bool(re.search(r'只(?:要|需|需要|给|说).{0,8}(?:答案|结果)|不要.{0,4}(?:过程|推导)|不用.{0,4}(?:过程|推导)',commands))
+    if result_only:content='final_result'
     interaction='direct' if decision.get('no_questions') or mode=='answer' else 'guided_question' if mode=='socratic' else 'independent_try'
     if content=='stepwise' and interaction=='guided_question':lo,hi=120,300+40*(level-1)
     if content=='worked_solution':lo,hi=220,600+180*(level-1)+150*min(3,part_count-1)
@@ -39,6 +43,7 @@ def build(request,decision,learner=None,problem=None):
     detailed=bool(re.search(r'详细|完整讲解|从头|从基础',q)) and not short
     if short:lo,hi=min(lo,60),min(hi,180)
     if detailed:hi=min(700,hi+180)
+    if result_only:lo,hi=8,80
     questions=0 if mode=='answer' or decision.get('no_questions') else 1
     template=None
     if purpose=='concept' and '绝对值' in related:template='nonnegative_sum' if '平方根' in related else 'absolute_distance'
@@ -49,12 +54,13 @@ def build(request,decision,learner=None,problem=None):
     from .nonnegative_teaching import identify as identify_nonnegative
     from .teaching_visual_pair import choose_delivery,delivery
     visual_delivery,visual_reason=choose_delivery(q)
+    if result_only and delivery(q)=='auto':visual_delivery,visual_reason='text','当前只需精确结果，省去未要求的图示与推导。'
     if identify_function(problem.get('expression') or q):template='function_reasoning'
     elif identify_nonnegative({'expression':problem_text}):template='nonnegative_reasoning'
     return {'version':VERSION,'goal':purpose,'mode':mode,'content_style':content,'interaction_style':interaction,'difficulty':{'level':level,'source':source,'concepts':related[:6]},
             'support':{'state':'needs_explanation' if weak or purpose=='concept' else 'light_scaffold' if strong else 'unknown_or_current_request',
                        'source':'recent_independent_work' if enough else 'current_request_not_verified_mastery'},
-            'budget':{'target_min':lo,'target_max':hi,'hard_max':min(5500,hi+600) if content=='worked_solution' else min(1000,hi+160),'questions':questions,'hard_questions':0 if questions==0 else None,'review_questions':2,'unit':'unicode_characters'},
+            'budget':{'target_min':lo,'target_max':hi,'hard_max':min(5500,hi+600) if content=='worked_solution' else min(1000,hi+160),'questions':questions,'hard_questions':0 if questions==0 else None,'review_questions':1 if interaction=='guided_question' else 2,'unit':'unicode_characters'},
             'visual':{'recommended_template':template,'prefer_animation':visual_delivery=='animation','explicit_animation':delivery(q)=='animation','forbid_animation':visual_delivery in {'picture','text'},'delivery':visual_delivery,'selection_reason':visual_reason,'max_outputs':1,'optional':True,'selection_basis':'owned_problem_structure' if template in {'function_reasoning','nonnegative_reasoning'} else 'current_concept_or_request'},
             'allow_final_answer':decision['allow_final_answer']}
 
@@ -98,9 +104,13 @@ def validate_text(text,plan,*,bound=False,previous=None,partial=False):
 def instructions(plan):
     presentation=plan.get('presentation') or {}
     form=('学生要求用情景故事解释当前题。先给一个简短而完整的场景，明确角色、变量与原题条件的对应，再解释当前一步；故事不能更改符号、定义域或已知条件。不要只回复能否创建故事或重复普通提示。没有匹配的动画模板时用自然文字故事，不声称已经创建动画。' if presentation.get('kind')=='story' else '')
+    if '几何' in plan.get('difficulty',{}).get('concepts',[]):
+        form+='几何推理不得补造直角或其他条件。解释一般三角形面积时，用两个全等三角形拼成同底同高的平行四边形；只有明确的直角三角形才可说成沿长方形对角线切出的一半。不要把等面积转化说成任意三角形都是同一种形状。'
     b=plan['budget']
     if plan.get('interaction_style')=='hint_only':
         return '这是练习页面的一条文字提示，不是教学对话。只给当前题的一条可执行线索和必要依据，约30–180字。不反问，不要求学生回答、汇报或把结果告诉你；不能把问句改成索要回复的陈述句。不透露最终答案。不生成图或动画，不引用没有展示的图。保留原题条件，使用自然中文和精确公式。'
+    if plan.get('content_style')=='final_result':
+        return '学生明确只要最终结果，不要过程。仅给当前原题或当前小问的精确答案，通常一两句，不附推导或追问。保留分数和根式，不展开成长小数。不要把仅结果要求改成完整讲解。'
     depth='学生明确授权解答，先给结论和必要的关键推导。' if plan['allow_final_answer'] else '逐步与追问可以组合：本轮只推进当前一步，给必要依据，留一个学生思考任务，保留最终答案。'
     return f"本轮目标={plan['goal']}；内容组织={plan.get('content_style')}；互动方式={plan.get('interaction_style')}。{depth}正文约{b['target_min']}–{b['target_max']}字，最多{b['hard_max']}字；简单问题不用凑字数。追问目标{b['questions']}个；引导时前面用陈述句提供必要依据，只在结尾提出一个思考任务。若问方向，就不要再问长度或未知坐标；不要将同一问题重复改写成多个问句。概念问题先解释，直接模式不反问。使用自然对话，不强制栏目，不重复题干或图示数据；公式和条件保持完整。"+form
 

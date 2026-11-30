@@ -51,7 +51,7 @@ def run():
         text=teach(a['session'],'先别给动画，也别画图，只用文字情景解释','text-only')
         check('explicit_text_story_does_not_create_or_claim_a_drawing',not text.get('visuals') and '动画已生成' not in text['text'] and '情景教学' in text['text'])
         final=teach(a['session'],'分别给出完整答案、动画和情景故事','authorized')
-        check('authorized_combination_keeps_exact_answer_and_original_graph',all(v['basis']=='problem' for v in final['visuals']) and '−3' in final['text'])
+        check('authorized_combination_keeps_exact_answer_and_original_graph',all(v['basis']=='problem' for v in final['visuals']) and '-3' in final['text'].replace('−','-'))
         check('continuing_image_does_not_repeat_ocr',len([p for p in f.calls if p.get('required_output_schema')])==1)
         from qingqi.visual_tasks import wants_animation,refuses_animation
         from qingqi.presentation import request_form

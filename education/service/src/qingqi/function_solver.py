@@ -88,33 +88,15 @@ def analyze_function(*,k,constant,parameter,interval):
             'approved_solution_visuals':_visuals(float(K),float(C),parameter,interval,'problem'),'approved_hint_visuals':hint_visuals(float(K),float(C),parameter,interval),
             'approved_problem_hint_visuals':[reasoning_specification(arguments)],'approved_problem_solution_visuals':[reasoning_specification(arguments,True)],'verified':True}
 
-def _solution_text(report,arguments):
-    """Explain the verified symbolic report independently of its visual delivery."""
-    import sympy as s
-    from .math_display import exact
-    # LaTeX使用标准减号，完整等式避免负数被单美元货币保护规则误判。
-    def fmt(value):return exact(value).replace('−','-')
-    def value(key):return report['exact_values'][key].replace('−','-')
-    K,C=(s.Rational(str(arguments[key])) for key in ('k','constant'))
-    param=arguments['parameter'];p=s.Symbol(param);x=s.Symbol('x');r=s.Symbol('r')
-    lo,hi=(fmt(s.Rational(str(v))) for v in arguments['interval'])
-    derivative=fmt(3*K*x**2-2*p*x)
-    relation=fmt(3*K*r/2)
-    substitution=fmt(K*r**3)+'-('+relation+')r^{2}+'+fmt(C)+'=0'
-    comparisons='，'.join('$f('+v['x_exact'].replace('−','-')+')='+v['y_exact'].replace('−','-')+'$' for v in report['candidates'])
-    return (f'先确定参数。$f(0)={fmt(C)}>0$，且 $x\\to+\\infty$ 时 $f(x)\\to+\\infty$。若 ${param}\\leq0$，函数在正半轴递增，没有零点；否则正半轴只有一个极小值点。最低点高于横轴无正零点，低于横轴有两个，因此唯一正零点必须恰好与横轴相切。\n\n'
-            f'设接触点为 $r>0$。由 $f\\prime(x)={derivative}$，联立 $f(r)=0$ 与 $f\\prime(r)=0$。导数条件除以 $r$ 得 ${param}={relation}$；代回函数条件：\n$$'+substitution+r'\quad\Longrightarrow\quad r^3='+fmt(2*C/K)+'.$$\n'
-            f'取正根得 $r={value("positive_root")}$，回代得 ${param}={value("parameter_value")}$。所以 $f(x)={report["formula"].replace("−","-")}={report["factorization"].replace("−","-")}$，确实只有这一个正零点。\n\n'
-            f'再求区间最值。此时 $f\\prime(x)={report["derivative"].replace("−","-")}$，驻点为 $x=0$ 和 $x={value("positive_root")}$。只比较区间 $[{lo},{hi}]$ 的端点与区间内驻点：{comparisons}。\n\n'
-            f'因此 $f_{{\\min}}={value("minimum")}$，$f_{{\\max}}={value("maximum")}$，所求为 $f_{{\\max}}+f_{{\\min}}=\\boxed{{{value("sum")}}}$。')
-
-
 class FunctionTutorController:
-    name='grounded_symbolic_function_v1';uses_model=False;deployment_signature='positive_double_root_cubic_reasoning_v3'
+    name='grounded_symbolic_function_v1';uses_model=False;deployment_signature='positive_double_root_cubic_reasoning_v4'
     def next(self,request,state,context,registry):
         from .planning import find,reply
         report=find(state,'analyze_function')
         if report is None:return {'kind':'call','tool':'analyze_function','arguments':state['function_task']['arguments']}
+        from .function_tutoring import focus,response
+        history=state.get('function_turns',[])
+        state['function_focus']=focus(state['function_question'],history)
         allowed=state['route']['teaching']['allow_final_answer']
         # 函数题本身已提供绘图依据；不能把是否画图完全交给关键词，更不能改成另一道题。
         drawing=state['teaching_plan']['visual']['delivery']!='text'
@@ -125,9 +107,5 @@ class FunctionTutorController:
             if animated:approved=report['approved_problem_solution_visuals' if allowed else 'approved_problem_hint_visuals']
             # 否定策略与执行使用同一plan；“不用动画”可给静态图，不能反复制造冲突动作。
             return {'kind':'call','tool':'render_teaching_visual','arguments':{'visuals':approved if animated else static_visuals(approved)}}
-        narrative='情景教学：把函数曲线想象成小车的高度路线，横轴代表地面。原题 $f(0)>0$，正半轴远处又会上升；要只有一个正零点，路线必须刚好碰到地面后抬起，也就是在正驻点与横轴相切。因此接触点同时满足 $f(r)=0$ 和 $f\\prime(r)=0$。区间最值再比较题目区间内的端点和驻点。\n\n' if story else ''
-        if not allowed:
-            figure='先看这道题的函数图：正半轴最低点高于、接触、低于横轴，分别对应0、1、2个正零点。这里只比较条件，横轴用尚未知的正驻点r作尺度；参数与最后所求先保留。'
-            return reply(narrative+(figure if drawing else '原题在零点右侧最终上升，且 f(0)>0；正半轴若只有一个零点，极小值必须恰好等于零。先求导数，找到正驻点。')+('你能把这个驻点代回函数写出方程吗？' if not state['route']['teaching'].get('no_questions') else '原题参数与最终结果留给你完成。'),'ask' if not state['route']['teaching'].get('no_questions') else 'explain')
-        # 完整解答与是否绘图无关；旧绘图分支提前返回explain，既截断推导也覆盖了正确模式。
-        return reply(narrative+_solution_text(report,state['function_task']['arguments']),'give_answer')
+        text,action=response(report,state['function_task']['arguments'],state['route']['teaching'],state['teaching_plan'],state['function_question'],state['function_focus'],history,story=story)
+        return reply(text,action)

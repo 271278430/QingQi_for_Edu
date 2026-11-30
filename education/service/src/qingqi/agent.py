@@ -430,15 +430,18 @@ class Agent:
                         task=replace(task,expression='',steps=[],course_query='',history=[])
                         route=replace(route,intents=('tutor',),clarify=None,basis=(*route.basis,'complete_identity_question'),task_dag=make_dag(('tutor',)),continuity='new_task')
                 from .function_solver import identify as identify_function
+                from .tutoring_scope import available_parts
                 function_source=(image_context or {}).get('text') or (text_problem or {}).get('text') or (entry or {}).get('expression') or original_request.question
                 # 原函数是资料参考，不代表本轮仍请求同一套固定解答；自然改述交给主导师。
-                function_task=identify_function(function_source) if not contextual_followup and not route.command and not (image_context or {}).get('unclear') and state.get('image_goal')!='describe' else None
+                function_task=identify_function(function_source) if not available_parts(function_source) and not contextual_followup and not route.command and not (image_context or {}).get('unclear') and state.get('image_goal')!='describe' else None
                 if function_task:
                     # 当前题的受控构造先于图示模板澄清；OCR片段不得冒充学生数值步骤。
                     task=replace(task,expression='',steps=[],course_query='',history=[])
                     route=replace(route,intents=('tutor',),clarify=None,task_dag=make_dag(('tutor',)),continuity='continuation' if same_problem else 'new_task')
                     state.pop('visual_task',None);visual_task=None
                     state['function_task']=function_task;state['function_question']=original_request.question
+                    # 步骤来自同身份、同会话、同一函数题的已接受记录；换教法本身不算学生掌握或推进。
+                    state['function_turns']=[{'focus':t.get('function_focus'),'reply':t['response']['text']} for t in recent if t.get('function_task')==function_task] if same_problem and not original_request.images else []
                     if not image_context:state['problem_question']=text_problem or {'text':original_request.question}
                 learner=self.store.tutor_learning_context(identity,entry or {'expression':original_request.question,'title':''}) if route.intents==('tutor',) or task.expression else None
                 teaching_request=replace(task,question=original_request.question)

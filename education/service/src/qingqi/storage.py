@@ -512,6 +512,8 @@ class Store:
         return [{"run_id": r["id"], "request": json.loads(r["state"]).get("effective_request", json.loads(r["request"])),
                  "response": json.loads(r["response"]), "student_question": json.loads(r["request"])["question"],
                  "geometry_task": json.loads(r["state"]).get("geometry_task"),
+                 "function_task": json.loads(r["state"]).get("function_task"),
+                 "function_focus": json.loads(r["state"]).get("function_focus"),
                  "command": json.loads(r["state"]).get("route",{}).get("command"),
                  "presentation": json.loads(r["state"]).get("presentation"),
                  "query_turn":is_query_turn(json.loads(r['state']),json.loads(r['request'])['question']),

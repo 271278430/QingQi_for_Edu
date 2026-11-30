@@ -51,6 +51,7 @@
 | [system-management-v1.md](system-management-v1.md)                             | 辅导连续性、精确数学展示、连续播放与设置管理：说明文档。          |
 | [system-panorama-v3.md](system-panorama-v3.md)                                 | 清晰的系统架构全景图：说明文档。                                  |
 | [system-review.md](system-review.md)                                           | 系统设计审查与评测规格：说明文档。                                |
+| [teaching-mode-transitions-v1.md](teaching-mode-transitions-v1.md)             | 教法切换、当前指令与正文一致性的设计和验收。                      |
 | [tutoring-evolution.md](tutoring-evolution.md)                                 | 学生辅导策略、输出预算与情景动画：说明文档。                      |
 | [unified-model-configuration-v1.md](unified-model-configuration-v1.md)         | 统一供应商、型号与用途配置，保持已有参数及加密凭据的设计和验收。  |
 | [visual-discussion-latency-v1.md](visual-discussion-latency-v1.md)             | 教学图标注、精确读数与响应耗时：说明文档。                        |

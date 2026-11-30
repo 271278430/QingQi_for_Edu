@@ -23,7 +23,7 @@ class Fixture:
                     content='二次函数的顶点是抛物线转弯的那个点。开口向上时它表示最低位置，开口向下时表示最高位置；它也在对称轴上。例如 y=x² 的顶点是 (0,0)，观察顶点两侧会看到相同高度对应的横坐标互相对称。'
                 elif not env.get('required_output_schema') and '平方根' in str(payload):
                     content='平方根是平方后等于给定数的数。例如 3 和 −3 的平方都是 9，所以 9 的平方根有两个。根号表示的是其中非负的算术平方根，因此 √9=3；这两个说法要区分清楚。'
-                if not env.get('required_output_schema') and fixture.text_result is not None:content=fixture.text_result
+                if not env.get('required_output_schema') and fixture.text_result is not None:content=fixture.text_result(payload) if callable(fixture.text_result) else fixture.text_result
                 if body.get('stream') and not env.get('required_output_schema'):
                     fixture.stream_finished=False
                     self.send_response(200);self.send_header('Content-Type','text/event-stream');self.end_headers()

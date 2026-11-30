@@ -88,14 +88,13 @@ def answer(report,question,policy,history=()):
 class GeometryTutorController:
     name='grounded_symbolic_geometry_v1'
     uses_model=False
-    deployment_signature=fingerprint({'geometry_tutor':'3','solver':'geometry_symbolic_v2'})
+    deployment_signature=fingerprint({'geometry_tutor':'4','solver':'geometry_symbolic_v2'})
     def next(self,request,state,context,registry):
         report=find(state,'solve_geometry')
         if report is None:return {'kind':'call','tool':'solve_geometry','arguments':state['geometry_task']['arguments']}
         q=state['geometry_question'];animation=state['teaching_plan']['visual']['prefer_animation']
-        from .teaching_visual_pair import delivery
-        # “不要动画”仍可要求静态图，不能把“动画”的画字当成禁止绘图。
-        drawing=delivery(q)!='text'
+        # 仅结果计划可自动选纯文字；执行必须服从同一计划，不能另算绘图开关。
+        drawing=state['teaching_plan']['visual']['delivery']!='text'
         requested_drawing=bool(re.search(r'画|绘|图示|可视化|图解|连(?:线|接|起来)',q))
         from .visual_tasks import wants_connections
         connecting=wants_connections(q)

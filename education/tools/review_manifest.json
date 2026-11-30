@@ -3,6 +3,10 @@
   "scope": "current education product; isolated controlled endpoints, no live student writes",
   "suites": [
     {
+      "script": "teaching_mode_transitions_acceptance.py",
+      "domain": "all sixteen teaching-mode transitions, command revisions, exact results, visual independence and owned focus"
+    },
+    {
       "script": "agent_resilience_acceptance.py",
       "domain": "broken credential isolation, safe recovery, composed model parameters and normal client disconnects"
     },

@@ -122,6 +122,7 @@
 | [system_review.py](system_review.py)                                                   | 验收与检查：路由、核验与错误场景。                               |
 | [system_review_browser.mjs](system_review_browser.mjs)                                 | 浏览器交互验收：路由、核验与错误场景。                           |
 | [system_review_cases.json](system_review_cases.json)                                   | 可控服务或样例数据：路由、核验与错误场景。                       |
+| [teaching_mode_transitions_acceptance.py](teaching_mode_transitions_acceptance.py)     | 16种教法切换、当前改口、提示许可与同题步骤的HTTP验收。           |
 | [turn_stop_acceptance.py](turn_stop_acceptance.py)                                     | 停止、输入归属、提交竞争、帮助曝光和双协议HTTP验收。             |
 | [turn_stop_browser.mjs](turn_stop_browser.mjs)                                         | 桌面和手机停止、刷新恢复、双提交与草稿保留的浏览器验收。         |
 | [turn_stop_fixture.py](turn_stop_fixture.py)                                           | 观察真实连接断开的本地模型与独立产品夹具。                       |

@@ -285,6 +285,7 @@ def _validate_tutoring_text(text,plan,state,payload,*,partial=False):
 def _teaching_response(model, system, payload, state, registry, *, images=(), action='ask'):
     if state.get('practice_hint'):action='explain'
     elif state['teaching_plan'].get('mode')=='answer' and state['teaching_plan'].get('allow_final_answer'):action='give_answer'
+    elif state['route']['teaching'].get('no_questions') and action=='ask':action='explain'
     from .math_display import model_history
     history,omitted=model_history(payload.get('history',[]))
     payload={**payload,'history':history}
@@ -361,8 +362,8 @@ def _teaching_response(model, system, payload, state, registry, *, images=(), ac
         state['quality_rewrite']={'attempted':True,'accepted':False,'initial_questions':count}
         model.invocation_id+=':focus'
         try:
-            candidate=model.generate_text(system+'仅润色原回答：保留本轮当前一步的必要解释，删除重复追问；只在结尾留一个思考任务。不得新增条件、答案、图形或完成声明。回复自然正文。',
-                {**payload,'quality_rewrite':True,'draft':text,'protocol_error':'原回复过长，请保留公式和当前步骤，按teaching_plan目标长度压缩。' if too_long else '只保留一个推理任务，删除重复追问。'},images=images)
+            candidate=model.generate_text(system+'仅润色原回答：保留当前一步的必要陈述，问题部分只选择一个最小、可立即回答的动作。全文只能出现一个问号，不得同时问“能否拼图”和“边长各是多少”，也不要用“如果能，再……”合并多个问题。不得新增条件、答案、图形或完成声明。回复自然正文。',
+                {**payload,'quality_rewrite':True,'draft':text,'protocol_error':'原回复过长，请保留公式和当前步骤，按teaching_plan目标长度压缩。' if too_long else f'检测到{count}个问号，本轮只允许一个。删除其他任务，只保留一个最小推理问题。'},images=images)
             candidate=normalize_references(candidate,state)
             _validate_tutoring_text(candidate,plan,state,payload)
         except Denied:raise

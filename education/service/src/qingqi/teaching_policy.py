@@ -9,18 +9,18 @@ import re
 from dataclasses import replace
 
 from .domain_tools import number
-from .request_controls import NEGATION,negated_before,strip_denied,answer_directives
+from .request_controls import NEGATION,negated_before,strip_denied,answer_directives,teaching_instructions,unquoted_instructions
 
-VERSION = 'teaching_policy_v20'
+VERSION = 'teaching_policy_v21'
 LABELS = {'socratic': '苏格拉底式教学', 'heuristic': '启发式提示', 'explain': '分步讲解', 'answer': '参考解答',
           'confirm': '确认正确作答', 'chat': '闲聊', 'course': '课程查询', 'clarify': '先澄清问题'}
 LABELS.update({'recommend':'相似练习','learning_path':'学习路径','learning_dashboard':'学情摘要','unsupported':'需求说明'})
 PREFERENCES = {
     'socratic': r'苏格拉底|追问|引导我',
-    'heuristic': r'启发式(?:提示|教学)?|(?:给|来|要|先).*?(?:提示|启发)|只(?:需|要).*?提示|hint',
-    'explain': r'分步讲解|分步讲|一步一步|一步步|逐步讲|从头.{0,4}(?:讲|解)|完整(?:讲解|解答|解法|解题步骤|解题过程)|详细(?:讲|解释)|讲(?:清楚|明白)|解释.*(?:步骤|顺序)|从基础',
+    'heuristic': r'启发式(?:提示|教学)?|(?:给|来|要|先)[^，,。；;！？\n]*?(?:提示|启发|线索)|只(?:需|要)[^，,。；;！？\n]*?(?:提示|线索)|hint',
+    'explain': r'分步讲解|分步讲|一步一步|一步步|逐步讲|从头.{0,4}(?:讲|解)|完整(?:的)?(?:讲解|解答|解法|解题步骤|解题过程|步骤|过程)|详细(?:讲|解释)|讲(?:清楚|明白)|解释.*(?:步骤|顺序)|从基础',
 }
-FULL_WALKTHROUGH = r'完整[^，,。；;！？\n]{0,12}(?:解法|解答|讲解|解题步骤|解题过程)|从头讲|全过程|所有步骤'
+FULL_WALKTHROUGH = r'完整[^，,。；;！？\n]{0,12}(?:解法|解答|讲解|解题步骤|解题过程)|完整(?:的)?(?:步骤|过程)|从头讲|全过程|所有步骤'
 STRUGGLE = r'还是(?:不会|不懂|不明白|没懂)|仍(?:然)?(?:不会|不懂|不明白)|没听懂|听不懂|提示.*(?:不够|没用)|卡住|再讲|不明白'
 FOLLOW_UP = r'这(?:道题|一步|题)|刚才|上一(?:题|步)|还是(?:不会|不懂|不明白|没懂)|继续|再讲|没听懂|仍然不懂|从头讲|讲清楚|讲明白|分步讲解'
 MATH_TEXT = r'算|数学|答案|结果|等于|怎么做|步骤|运算|对吗|对不对|检查|核对|提示|讲解'
@@ -68,6 +68,7 @@ def normalize(request, recent, *, allow_numeric=False):
 
 
 def _positive_preferences(question):
+    question=teaching_instructions(question)
     found = []
     for mode, pattern in PREFERENCES.items():
         for m in re.finditer(pattern, question, re.IGNORECASE):
@@ -84,18 +85,23 @@ def choose(request, route, recent, *, continuing_problem=False, prior_no_answer=
     from .teaching_goals import goal
     from .teaching_plan import build
     q = request.question
+    commands=teaching_instructions(q)
+    unquoted=unquoted_instructions(q)
     preferences = _positive_preferences(q)
     directives=answer_directives(q)
     explicit_answer = request.mode == 'answer' or bool(directives and directives[-1]['allowed'])
     # 被否定的完整解答不能反向授权长解或答案，完整讲解许可必须来自正向命令。
-    positive_walkthrough=strip_denied(q,FULL_WALKTHROUGH,distance=16)[0]
+    positive_walkthrough=strip_denied(commands,FULL_WALKTHROUGH,distance=16)[0]
     full_walkthrough = request.mode=='explain' or bool(re.search(FULL_WALKTHROUGH,positive_walkthrough)) or bool(directives and directives[-1]['allowed'] and re.search(r'全部|所有|完整',directives[-1]['text']))
     # 最新命令优先于旧教学偏好；不能漏掉“答案全部给我”，或让较早的否定锁死后续授权。
     no_answer = not directives[-1]['allowed'] if directives else bool(prior_no_answer and continuing_problem and not (explicit_answer or full_walkthrough))
     purpose=goal(q)
     # 否定只能修饰邻近的追问，不能把“不要答案，请追问”错误理解成禁止追问。
-    no_questions=bool(re.search(NEGATION+r'(?:再|一直|总是|总|给我|继续|那么多|老是|先){0,4}(?:反问|追问|问我)',q))
-    no_questions=no_questions or bool(prior_no_questions and continuing_problem and not any(p[1] in {'socratic','heuristic'} for p in preferences))
+    denied_questions=list(re.finditer(r'(?:'+NEGATION+r'|不(?=反问|追问|问我))'+r'(?:再|一直|总是|总|给我|继续|那么多|老是|先){0,4}(?:反问|追问|问我)',unquoted))
+    asks=[p for p in preferences if p[1]=='socratic']
+    last_denied=denied_questions[-1].end() if denied_questions else -1
+    last_asked=asks[-1][0] if asks else -1
+    no_questions=last_denied>last_asked if denied_questions or asks else bool(prior_no_questions and continuing_problem)
     automatic_scaffold = False
     # 教法与答案许可分开：未授权完整答案可以解释当前一步，不必把所有情形都退回追问。
     mode, reason, evidence = 'heuristic', '先给一条与当前题有关的线索，让学生有可执行的起点。', []
@@ -130,6 +136,11 @@ def choose(request, route, recent, *, continuing_problem=False, prior_no_answer=
         elif purpose=='concept' or purpose=='step' and re.search(r'为什么|解释|讲清楚|讲明白|不懂|不会|不明白',q):
             mode,reason='explain','先回答当前概念或为什么成立，再解释一小步。'
             automatic_scaffold=True
+        elif re.search(r'换(?:一)?(?:个|种)?(?:教学|辅导)(?:方式|模式)|换(?:一)?(?:个|种)教法',commands) and continuing_problem:
+            mode='socratic' if old_mode.get('mode')=='explain' else 'explain'
+            reason='学生要求更换教法；讲解后改为一个推理问题，提示后改为解释当前依据。'
+            mode_source='current_request'
+            evidence=[{'source':'current_method_change','text':q}]
         elif old_mode.get('mode') in {'socratic','heuristic','explain','answer'}:
             mode=old_mode['mode'] if old_mode['mode']!='answer' else 'explain'
             reason='沿用同一题当前小问的教学方式，继续处理当前步骤。'
@@ -165,21 +176,21 @@ def choose(request, route, recent, *, continuing_problem=False, prior_no_answer=
     if no_answer and mode == 'answer':
         mode, reason = 'heuristic', '学生要求不直接给答案，改为给当前步骤的线索。'
         evidence.append({'source': 'current_question', 'text': '不直接给答案'})
-    if no_questions and mode in {'socratic','heuristic'}:
+    if no_questions and mode == 'socratic':
         mode,reason='explain','学生要求停止反问，直接解释当前问题。'
     # 逐步是内容组织，苏格拉底是互动方式，二者不能因关键词顺序互相覆盖。
     combined=bool(not no_questions and mode!='answer' and request.mode in {'auto','socratic'} and any(p[1]=='socratic' for p in preferences)
-                  and re.search(r'逐步|分步|一步一步|一步步|从头',q))
+                  and re.search(r'逐步|分步|一步一步|一步步|从头',commands))
     if combined:
         mode,reason='socratic','按逐步引导组织内容：简短解释当前一步，再给一个学生推理任务。'
         automatic_scaffold=True
     p=(learner or {}).get('current_topic') or {}
-    if request.mode=='auto' and not preferences and purpose=='solve' and p.get('recent_independent_attempts',0)>=3 and (p.get('accuracy') or 0)<60:
+    if request.mode=='auto' and not preferences and mode_source!='current_request' and purpose=='solve' and p.get('recent_independent_attempts',0)>=3 and (p.get('accuracy') or 0)<60:
         mode='explain'
         reason='相关近期作答需要更多支撑，先给可执行线索或拆解当前步骤。'
         automatic_scaffold=True
         evidence=[{'source':'recent_independent_work','attempts':p['recent_independent_attempts'],'accuracy':p['accuracy']}]
-    elif request.mode=='auto' and not preferences and not old_mode and purpose=='solve' and p.get('recent_independent_attempts',0)>=3 and (p.get('accuracy') or 0)>=80:
+    elif request.mode=='auto' and not preferences and mode_source!='current_request' and not old_mode and purpose=='solve' and p.get('recent_independent_attempts',0)>=3 and (p.get('accuracy') or 0)>=80:
         mode='socratic';reason='相关近期独立作答较熟练，用一个针对性的推理问题帮助迁移。'
         evidence=[{'source':'recent_independent_work','attempts':p['recent_independent_attempts'],'accuracy':p['accuracy']}]
     if automatic_scaffold and recent and re.search(STRUGGLE,q):
@@ -212,7 +223,7 @@ def final_decision(initial, result, checked):
     action = result['teaching_action']
     mode = {'ask':'socratic','explain':'explain','give_answer':'answer','clarify':'clarify','greet':'chat','chat':'chat','confirm':'confirm',
             'recommend':'recommend','learning_path':'learning_path','learning_dashboard':'learning_dashboard'}[action]
-    if action == 'ask' and initial['mode'] == 'heuristic':
+    if action in {'ask','explain'} and initial['mode'] == 'heuristic':
         mode = 'heuristic'
     if initial['display_mode'] == 'course' and action != 'clarify':
         mode = 'course'

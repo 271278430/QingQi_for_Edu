@@ -6,10 +6,14 @@ from .teaching_policy import choose,LABELS
 NUMBERS={str(i):i for i in range(1,10)}|dict(zip('一二三四五六七八九',range(1,10)))
 REF=r'第\s*[（(]?\s*([1-9一二三四五六七八九])\s*[)）]?\s*(?:小)?(?:问|题)'
 
-def build(request,source,prior,route,recent,learner=None,prior_mode=None):
+def available_parts(source):
     # 函数sin(1)、坐标和算式括号不是小问；只接受题干中的枚举标题形态。
     markers=[NUMBERS[v] for v in re.findall(r'(?<![A-Za-z0-9_])[（(]\s*([1-9一二三四五六七八九])\s*[)）](?=\s*[^\s$=+\-*/^,，;；。)）])',source)]
-    available=sorted(set(markers)) if len(set(markers))>=2 else []
+    return sorted(set(markers)) if len(set(markers))>=2 else []
+
+
+def build(request,source,prior,route,recent,learner=None,prior_mode=None):
+    available=available_parts(source)
     refs=list(re.finditer(REF,request.question))
     old=(prior or {}).get('tutoring_scope') or {}
     if not available and not refs:return None
@@ -17,6 +21,8 @@ def build(request,source,prior,route,recent,learner=None,prior_mode=None):
     units=[]
     last_group=0;presentation_prefix=[]
     clauses=re.split(r'[，,。；;\n]|然后|接着|之后|接下来|并且',request.question)
+    # 独立的纯文字约束作用于整轮；不能只附到最后一问，令前问绘图被总计划拒绝。
+    global_presentation=[c for c in clauses if not re.search(REF,c) and re.search(r'只(?:用|要)?文字|仅(?:用)?文字|(?:不要|不用)(?:图和动画|画图)',c)]
     for clause in clauses:
         matches=list(re.finditer(REF,clause))
         if not matches:
@@ -55,7 +61,7 @@ def build(request,source,prior,route,recent,learner=None,prior_mode=None):
     units=list(merged.items())
     decisions=[]
     for part,text in units:
-        q='，'.join([*presentation_prefix,text])
+        q='，'.join([*presentation_prefix,text,*global_presentation])
         from .request_controls import answer_directives
         directives=answer_directives(q);explicit_answer=bool(directives and directives[-1]['allowed'])
         local=replace(request,question=q,mode='answer' if explicit_answer else request.mode)

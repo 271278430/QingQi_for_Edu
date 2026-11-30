@@ -31,6 +31,7 @@
 | [domain_tools.py](domain_tools.py)                   | 数学计算、课程导航和审查所需的领域工具。                                  |
 | [function_reasoning.py](function_reasoning.py)       | 绑定原题的函数曲线、零点、驻点和区间推理场景。                            |
 | [function_solver.py](function_solver.py)             | 受支持函数题的精确求解、完整推导与图示独立交付。                          |
+| [function_tutoring.py](function_tutoring.py)         | 按当前教法组织函数题提示、追问、讲解与精确结果。                          |
 | [geometry_animation.py](geometry_animation.py)       | 保持原题约束的连续几何动画坐标。                                          |
 | [geometry_lessons.py](geometry_lessons.py)           | 几何构造对应的分步教学模板。                                              |
 | [geometry_solver.py](geometry_solver.py)             | 声明几何构造的精确符号核验。                                              |
